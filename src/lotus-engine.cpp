@@ -410,10 +410,17 @@ namespace fcitx {
         // it not support surrounding text so can't know when it show suggestions
         //
         // TODO: Properly fixes instead ugly WA
+        //
+        // This workaround delivers every character through commitString() instead of
+        // forwarding the key. That is only safe on the dbus frontend, where the toolkit
+        // IM module applies the commit right away. On the wayland frontend chromium
+        // ignores a commit_string that arrives without an accompanying key event inside
+        // web content, holding it back until a real key or a focus change flushes it,
+        // so the field stays empty while typing. Keep the workaround dbus-only.
         state->wa_chromium_flag = false;
 
         state->waitAck_ = false;
-        if (*config_.fixUinputWithAck) {
+        if (*config_.fixUinputWithAck && is_dbus) {
             if (targetMode == LotusMode::Uinput || targetMode == LotusMode::Smooth || targetMode == LotusMode::Minecraft || targetMode == LotusMode::SuperSmooth) {
 #if __cplusplus >= 202002L
                 std::ranges::transform(appName, appName.begin(), ::tolower);
@@ -422,10 +429,8 @@ namespace fcitx {
 #endif
                 for (const auto& ackApp : ack_apps) {
                     if (appName.find(ackApp) != std::string::npos) {
-                        if (is_dbus) {
-                            state->waitAck_ = true;
-                            LOTUS_INFO(ackApp + " detected, waiting for ack");
-                        }
+                        state->waitAck_ = true;
+                        LOTUS_INFO(ackApp + " detected, waiting for ack");
                         state->wa_chromium_flag = true;
                         break;
                     }
